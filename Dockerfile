@@ -1,4 +1,4 @@
-FROM nvidia/cuda:12.9.1-cudnn-devel-ubuntu24.04 AS builder
+FROM nvidia/cuda:13.5.1-cudnn-devel-ubuntu24.04 AS builder
 RUN apt-get -y update && apt-get install -y \
   build-essential cmake git pkg-config \
   libjpeg-dev libpng-dev libtiff-dev \
@@ -14,7 +14,7 @@ RUN cmake -DOPENCV_EXTRA_MODULES_PATH=../../opencv_contrib/modules -D WITH_CUDA=
 RUN make -j && make install && ldconfig -v
 RUN python3 -c 'import cv2 ; print(cv2.cuda.getCudaEnabledDeviceCount())'
 
-FROM nvidia/cuda:12.9.1-cudnn-runtime-ubuntu24.04
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04
 COPY --from=builder /usr/local /usr/local/
 RUN apt-get -y update && apt-get install -y \
   python3-dev python3-numpy python3-pip \
