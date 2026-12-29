@@ -1,0 +1,46 @@
+name: Docker
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the benchmark image
+        run: docker build --progress=plain -t benchmark .
+      - name: Verify runtime bindings without a GPU
+        run: |
+          docker run --rm -i --network none --entrypoint python3 benchmark - <<'PY'
+          import re
+
+          import cv2
+          import numpy as np
+
+          info = cv2.getBuildInformation()
+          print(info)
+          assert cv2.__version__ == "4.14.0"
+          assert re.search(r"NVIDIA CUDA:\s+YES \(ver 13\.5\b", info)
+          for binding in (
+              cv2.cuda.setDevice,
+              cv2.cuda.createCLAHE,
+              cv2.cuda_CLAHE.apply,
+              cv2.cuda_GpuMat,
+              cv2.cuda_GpuMat.upload,
+              cv2.cuda_GpuMat.download,
+              cv2.cuda_Stream,
+              cv2.cuda_Stream.waitForCompletion,
+          ):
+              assert callable(binding)
+          assert cv2.CV_8UC1 == 0
+          image = np.arange(256, dtype=np.uint8).reshape(16, 16)
+          result = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(image)
+          assert result.shape == image.shape and result.dtype == image.dtype
+          assert not np.array_equal(result, image)
+          PY
